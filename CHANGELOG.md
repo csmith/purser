@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Show images with an end-of-life operating system in the HTML and JSON reports
+
 ## 1.4.2 - 2026-12-12
 
 - Update golang.org/x/net to 0.64.0 (GO-2026-7051)

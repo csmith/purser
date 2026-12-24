@@ -75,12 +75,13 @@ func scanContainers(ctx context.Context, scanner *Scanner) (*ScanResult, error) 
 	}
 
 	vulns := make(map[string]SourcedVulnerability)
+	var images []ScannedImage
 	var scanErrors []ScanError
 	done := 0
 
 	for image := range containers {
 		slog.Info("Scanning image", "image", image, "remaining", len(containers)-done)
-		res, err := scanner.Scan(ctx, image)
+		res, imageOS, err := scanner.Scan(ctx, image)
 		if err != nil {
 			slog.Error("Failed to scan image", "image", image, "error", err)
 			scanErrors = append(scanErrors, ScanError{
@@ -90,6 +91,12 @@ func scanContainers(ctx context.Context, scanner *Scanner) (*ScanResult, error) 
 			})
 			continue
 		}
+
+		images = append(images, ScannedImage{
+			Image:      image,
+			OS:         imageOS,
+			Containers: containers[image],
+		})
 
 		for j := range res {
 			key := res[j].Fingerprint
@@ -116,6 +123,7 @@ func scanContainers(ctx context.Context, scanner *Scanner) (*ScanResult, error) 
 
 	return &ScanResult{
 		Time:            time.Now(),
+		Images:          images,
 		Vulnerabilities: slices.Collect(maps.Values(vulns)),
 		ScanErrors:      scanErrors,
 	}, nil

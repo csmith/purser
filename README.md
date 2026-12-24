@@ -53,7 +53,8 @@ are available:
 
 After each scan, Purser writes these files to the output directory:
 
-- `index.html`, a report of all vulnerabilities found, grouped by severity
+- `index.html`, a report of all vulnerabilities found, grouped by severity,
+  and any images with an end-of-life operating system
 - an Atom feed for each severity (e.g. `critical.xml`)
 - `report.json`, the same results for other tools to process
 
@@ -63,6 +64,19 @@ After each scan, Purser writes these files to the output directory:
 {
   "time": "2026-11-22T09:15:42.123456789Z",
   "purser_version": "v1.4.0",
+  "images": [
+    {
+      "image": "example/app:latest",
+      "os": {
+        "family": "alpine",
+        "version": "3.12.1",
+        "support": "end_of_life"
+      },
+      "containers": [
+        { "id": "8f2c...", "name": "app" }
+      ]
+    }
+  ],
   "vulnerabilities": [
     {
       "title": "openssl: Example vulnerability",
@@ -96,6 +110,11 @@ After each scan, Purser writes these files to the output directory:
 ```
 
 - `time` is when the scan finished.
+- `images` lists every image that was scanned successfully. `support` is
+  `end_of_life` if Trivy reports that the distribution no longer supports the
+  OS, in which case vulnerabilities may be missing. Otherwise it is `unknown`,
+  as Trivy doesn't distinguish supported versions from ones it has no
+  end-of-life date for. `family` and `version` are empty if no OS was detected.
 - `vulnerabilities` are sorted by severity (`CRITICAL`, `HIGH`, `MEDIUM`,
   `LOW`, then `UNKNOWN`) and then by title. A vulnerability found in several
   images is listed once, with every image, container and affected package

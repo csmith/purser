@@ -3,6 +3,9 @@ package main
 import (
 	"errors"
 	"testing"
+
+	ftypes "github.com/aquasecurity/trivy/pkg/fanal/types"
+	"github.com/stretchr/testify/assert"
 )
 
 const (
@@ -93,4 +96,20 @@ func TestDigestFor(t *testing.T) {
 			},
 		)
 	}
+}
+
+func TestImageOS(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, ImageOS{Support: OSSupportUnknown}, imageOS(nil))
+	assert.Equal(
+		t,
+		ImageOS{Family: "alpine", Version: "3.99", Support: OSSupportUnknown},
+		imageOS(&ftypes.OS{Family: ftypes.Alpine, Name: "3.99"}),
+	)
+	assert.Equal(
+		t,
+		ImageOS{Family: "debian", Version: "9.1", Support: OSSupportEndOfLife},
+		imageOS(&ftypes.OS{Family: ftypes.Debian, Name: "9.1", Eosl: true}),
+	)
 }

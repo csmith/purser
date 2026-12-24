@@ -34,8 +34,31 @@ type ScanError struct {
 	Containers []Container `json:"containers"`
 }
 
+type OSSupport string
+
+const (
+	// OSSupportUnknown covers every image that Trivy doesn't flag as
+	// end-of-life. Trivy doesn't say whether that's because the OS is supported,
+	// or because it has no end-of-life date for it.
+	OSSupportUnknown   OSSupport = "unknown"
+	OSSupportEndOfLife OSSupport = "end_of_life"
+)
+
+type ImageOS struct {
+	Family  string    `json:"family"`
+	Version string    `json:"version"`
+	Support OSSupport `json:"support"`
+}
+
+type ScannedImage struct {
+	Image      string      `json:"image"`
+	OS         ImageOS     `json:"os"`
+	Containers []Container `json:"containers"`
+}
+
 type ScanResult struct {
 	Time            time.Time
+	Images          []ScannedImage
 	Vulnerabilities []SourcedVulnerability
 	ScanErrors      []ScanError
 }

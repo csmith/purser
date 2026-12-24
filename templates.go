@@ -25,6 +25,12 @@ var severityOrder = []string{"CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"}
 func renderTemplates(targetDir string, res *ScanResult) error {
 	sortVulnerabilities(res.Vulnerabilities)
 	slices.SortFunc(
+		res.Images,
+		func(a, b ScannedImage) int {
+			return strings.Compare(a.Image, b.Image)
+		},
+	)
+	slices.SortFunc(
 		res.ScanErrors,
 		func(a, b ScanError) int {
 			return strings.Compare(a.Image, b.Image)
@@ -39,7 +45,7 @@ func renderTemplates(targetDir string, res *ScanResult) error {
 	sortVulnerabilities(all)
 	severities := groupBySeverity(all)
 
-	if err := renderHtml(targetDir, severities, res.Time); err != nil {
+	if err := renderHtml(targetDir, severities, endOfLifeImages(res.Images), res.Time); err != nil {
 		return err
 	}
 
@@ -66,6 +72,7 @@ func renderJSON(targetDir string, res *ScanResult) error {
 	type report struct {
 		Time            time.Time              `json:"time"`
 		PurserVersion   string                 `json:"purser_version"`
+		Images          []ScannedImage         `json:"images"`
 		Vulnerabilities []SourcedVulnerability `json:"vulnerabilities"`
 		ScanErrors      []ScanError            `json:"scan_errors"`
 	}
@@ -73,8 +80,12 @@ func renderJSON(targetDir string, res *ScanResult) error {
 	r := report{
 		Time:            res.Time,
 		PurserVersion:   purserVersion(),
+		Images:          res.Images,
 		Vulnerabilities: res.Vulnerabilities,
 		ScanErrors:      res.ScanErrors,
+	}
+	if r.Images == nil {
+		r.Images = []ScannedImage{}
 	}
 	if r.Vulnerabilities == nil {
 		r.Vulnerabilities = []SourcedVulnerability{}
@@ -126,7 +137,17 @@ func groupBySeverity(vulns []SourcedVulnerability) []SeverityGroup {
 	return severities
 }
 
-func renderHtml(targetDir string, severities []SeverityGroup, generated time.Time) error {
+func endOfLifeImages(images []ScannedImage) []ScannedImage {
+	var res []ScannedImage
+	for _, image := range images {
+		if image.OS.Support == OSSupportEndOfLife {
+			res = append(res, image)
+		}
+	}
+	return res
+}
+
+func renderHtml(targetDir string, severities []SeverityGroup, endOfLife []ScannedImage, generated time.Time) error {
 	path := filepath.Join(targetDir, "index.html")
 	slog.Info("Writing HTML report", "path", path)
 	t, err := htemplate.New("index.html.gotpl").
@@ -145,10 +166,12 @@ func renderHtml(targetDir string, severities []SeverityGroup, generated time.Tim
 		f,
 		struct {
 			Severities []SeverityGroup
+			EndOfLife  []ScannedImage
 			Version    string
 			Time       time.Time
 		}{
 			Severities: severities,
+			EndOfLife:  endOfLife,
 			Version:    purserVersion(),
 			Time:       generated,
 		},

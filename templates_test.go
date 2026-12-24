@@ -180,6 +180,64 @@ func TestJSONReportEmptyScan(t *testing.T) {
 
 	var report map[string]any
 	require.NoError(t, json.Unmarshal(b, &report))
+	assert.Equal(t, []any{}, report["images"])
 	assert.Equal(t, []any{}, report["vulnerabilities"])
 	assert.Equal(t, []any{}, report["scan_errors"])
+}
+
+func TestEndOfLifeImagesWithoutVulnerabilities(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	require.NoError(t, renderTemplates(dir, &ScanResult{
+		Time: time.Now(),
+		Images: []ScannedImage{
+			{
+				Image: "unsure:1",
+				OS:    ImageOS{Family: "alpine", Version: "3.99", Support: OSSupportUnknown},
+			},
+			{
+				Image: "old:1",
+				OS:    ImageOS{Family: "debian", Version: "9.1", Support: OSSupportEndOfLife},
+				Containers: []Container{
+					{ID: "c1", Name: "old-container"},
+				},
+			},
+		},
+	}))
+
+	b, err := os.ReadFile(filepath.Join(dir, "report.json"))
+	require.NoError(t, err)
+	var report struct {
+		Images []struct {
+			Image string            `json:"image"`
+			OS    map[string]string `json:"os"`
+		} `json:"images"`
+	}
+	require.NoError(t, json.Unmarshal(b, &report))
+	require.Len(t, report.Images, 2)
+	assert.Equal(t, "old:1", report.Images[0].Image)
+	assert.Equal(
+		t,
+		map[string]string{"family": "debian", "version": "9.1", "support": "end_of_life"},
+		report.Images[0].OS,
+	)
+	assert.Equal(t, "unsure:1", report.Images[1].Image)
+	assert.Equal(t, "unknown", report.Images[1].OS["support"])
+
+	html, err := os.ReadFile(filepath.Join(dir, "index.html"))
+	require.NoError(t, err)
+	assert.Contains(t, string(html), "old:1")
+	assert.Contains(t, string(html), "debian 9.1")
+	assert.Contains(t, string(html), "old-container")
+	assert.NotContains(t, string(html), "unsure:1")
+
+	feeds, err := filepath.Glob(filepath.Join(dir, "*.xml"))
+	require.NoError(t, err)
+	require.NotEmpty(t, feeds)
+	for _, feed := range feeds {
+		b, err := os.ReadFile(feed)
+		require.NoError(t, err)
+		assert.NotContains(t, string(b), "old:1")
+	}
 }

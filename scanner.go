@@ -46,7 +46,7 @@ func (t *Scanner) Close(ctx context.Context) error {
 	return t.runner.Close(ctx)
 }
 
-func (t *Scanner) Scan(ctx context.Context, imageRef string) ([]Vulnerability, error) {
+func (t *Scanner) Scan(ctx context.Context, imageRef string) ([]Vulnerability, ImageOS, error) {
 	t.options.Target = imageRef
 	report, err := t.runner.ScanImage(ctx, t.options)
 	if incompleteArchiveErr(err) {
@@ -55,12 +55,16 @@ func (t *Scanner) Scan(ctx context.Context, imageRef string) ([]Vulnerability, e
 		// the exact content the container runs (pull by digest, not tag, so
 		// the scanned version can't drift) and try once more.
 		if repairErr := t.repairImage(ctx, imageRef); repairErr != nil {
-			return nil, fmt.Errorf("image scan failed: %w (re-fetch of image content failed: %w)", err, repairErr)
+			return nil, ImageOS{}, fmt.Errorf(
+				"image scan failed: %w (re-fetch of image content failed: %w)",
+				err,
+				repairErr,
+			)
 		}
 		report, err = t.runner.ScanImage(ctx, t.options)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("image scan failed: %w", err)
+		return nil, ImageOS{}, fmt.Errorf("image scan failed: %w", err)
 	}
 
 	vulns := make(map[string]Vulnerability)
@@ -101,7 +105,23 @@ func (t *Scanner) Scan(ctx context.Context, imageRef string) ([]Vulnerability, e
 		}
 	}
 
-	return slices.Collect(maps.Values(vulns)), nil
+	return slices.Collect(maps.Values(vulns)), imageOS(report.Metadata.OS), nil
+}
+
+func imageOS(detected *ftypes.OS) ImageOS {
+	if detected == nil {
+		return ImageOS{Support: OSSupportUnknown}
+	}
+
+	support := OSSupportUnknown
+	if detected.Eosl {
+		support = OSSupportEndOfLife
+	}
+	return ImageOS{
+		Family:  string(detected.Family),
+		Version: detected.Name,
+		Support: support,
+	}
 }
 
 // incompleteArchiveErr matches missing blobs, not tag mismatches.
