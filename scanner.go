@@ -12,6 +12,7 @@ import (
 	"time"
 
 	dbtypes "github.com/aquasecurity/trivy-db/pkg/types"
+	"github.com/aquasecurity/trivy-db/pkg/vulnsrc/vulnerability"
 	"github.com/aquasecurity/trivy/pkg/commands/artifact"
 	"github.com/aquasecurity/trivy/pkg/db"
 	ftypes "github.com/aquasecurity/trivy/pkg/fanal/types"
@@ -91,7 +92,7 @@ func (t *Scanner) Scan(ctx context.Context, imageRef string) ([]Vulnerability, I
 					Title:       v.Title,
 					ID:          v.VulnerabilityID,
 					Description: v.Description,
-					Severity:    v.Severity, //nolint:staticcheck // Keep Trivy's selected severity, including its source fallback.
+					Severity:    severity(v),
 					Fingerprint: v.Fingerprint,
 					Packages: []AffectedPackage{
 						{
@@ -106,6 +107,21 @@ func (t *Scanner) Scan(ctx context.Context, imageRef string) ([]Vulnerability, I
 	}
 
 	return slices.Collect(maps.Values(vulns)), imageOS(report.Metadata.OS), nil
+}
+
+// severity returns the severity from the source Trivy selected. Trivy doesn't
+// specify a source when it falls back to another vendor's severity, so in that
+// case this follows the Trivy DB's order of precedence.
+func severity(v ttypes.DetectedVulnerability) string {
+	if s, ok := v.VendorSeverity[v.SeveritySource]; ok {
+		return s.String()
+	}
+	for _, source := range vulnerability.AllSourceIDs {
+		if s, ok := v.VendorSeverity[source]; ok {
+			return s.String()
+		}
+	}
+	return dbtypes.SeverityUnknown.String()
 }
 
 func imageOS(detected *ftypes.OS) ImageOS {

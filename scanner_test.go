@@ -4,7 +4,10 @@ import (
 	"errors"
 	"testing"
 
+	dbtypes "github.com/aquasecurity/trivy-db/pkg/types"
+	"github.com/aquasecurity/trivy-db/pkg/vulnsrc/vulnerability"
 	ftypes "github.com/aquasecurity/trivy/pkg/fanal/types"
+	ttypes "github.com/aquasecurity/trivy/pkg/types"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -112,4 +115,23 @@ func TestImageOS(t *testing.T) {
 		ImageOS{Family: "debian", Version: "9.1", Support: OSSupportEndOfLife},
 		imageOS(&ftypes.OS{Family: ftypes.Debian, Name: "9.1", Eosl: true}),
 	)
+}
+
+func TestSeverity(t *testing.T) {
+	t.Parallel()
+
+	vendors := dbtypes.VendorSeverity{
+		vulnerability.Debian: dbtypes.SeverityLow,
+		vulnerability.RedHat: dbtypes.SeverityHigh,
+	}
+	detected := func(source dbtypes.SourceID, severities dbtypes.VendorSeverity) ttypes.DetectedVulnerability {
+		return ttypes.DetectedVulnerability{
+			SeveritySource: source,
+			VendorSeverity: severities,
+		}
+	}
+
+	assert.Equal(t, "LOW", severity(detected(vulnerability.Debian, vendors)), "uses the selected source")
+	assert.Equal(t, "HIGH", severity(detected("", vendors)), "falls back in order of precedence")
+	assert.Equal(t, "UNKNOWN", severity(detected("", nil)))
 }
