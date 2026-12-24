@@ -136,8 +136,7 @@ func listContainers(ctx context.Context) (map[string][]Container, error) {
 }
 
 func listSwarmContainers(ctx context.Context, c *client.Client) (map[string][]Container, error) {
-	tasks, err := c.TaskList(
-		ctx,
+	tasks, err := c.TaskList(ctx,
 		client.TaskListOptions{
 			Filters: client.Filters{
 				"desired-state": {"running": true},
@@ -174,8 +173,7 @@ func listSwarmContainers(ctx context.Context, c *client.Client) (map[string][]Co
 }
 
 func listNormalContainers(ctx context.Context, c *client.Client) (map[string][]Container, error) {
-	containers, err := c.ContainerList(
-		ctx,
+	containers, err := c.ContainerList(ctx,
 		client.ContainerListOptions{
 			Filters: client.Filters{
 				"status": {"running": true},

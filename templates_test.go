@@ -23,9 +23,13 @@ func TestFeedsAreValidXMLWithForbiddenCharacters(t *testing.T) {
 			Description: "Contains \uFFFF, \uFFFE, \x00, \x1b, \xed\xa0\x80 and \xff but keeps\ttabs & newlines\n",
 			Severity:    "MEDIUM",
 			Fingerprint: "fp-1",
-			Packages:    []AffectedPackage{{Name: "pkg\x02", InstalledVersion: "1.0", FixedVersion: "1.1"}},
-			Images:      []string{"image\x7f:latest"},
-			Containers:  []Container{{ID: "abc", Name: "container\x03"}},
+			Packages: []AffectedPackage{
+				{Name: "pkg\x02", InstalledVersion: "1.0", FixedVersion: "1.1"},
+			},
+			Images: []string{"image\x7f:latest"},
+			Containers: []Container{
+				{ID: "abc", Name: "container\x03"},
+			},
 		},
 	}
 
@@ -64,9 +68,13 @@ func TestJSONReport(t *testing.T) {
 				Description: "Something minor",
 				Severity:    "LOW",
 				Fingerprint: "fp-2",
-				Packages:    []AffectedPackage{{Name: "libbar", InstalledVersion: "2.0", FixedVersion: ""}},
-				Images:      []string{"bar:1"},
-				Containers:  []Container{{ID: "c2", Name: "bar"}},
+				Packages: []AffectedPackage{
+					{Name: "libbar", InstalledVersion: "2.0", FixedVersion: ""},
+				},
+				Images: []string{"bar:1"},
+				Containers: []Container{
+					{ID: "c2", Name: "bar"},
+				},
 			},
 			{
 				Title:       "Critical thing",
@@ -78,12 +86,21 @@ func TestJSONReport(t *testing.T) {
 					{Name: "libfoo", InstalledVersion: "1.0", FixedVersion: "1.1"},
 					{Name: "libfoo-dev", InstalledVersion: "1.0", FixedVersion: "1.1"},
 				},
-				Images:     []string{"foo:1", "foo:2"},
-				Containers: []Container{{ID: "c1", Name: "foo"}, {ID: "c3", Name: "foo2"}},
+				Images: []string{"foo:1", "foo:2"},
+				Containers: []Container{
+					{ID: "c1", Name: "foo"},
+					{ID: "c3", Name: "foo2"},
+				},
 			},
 		},
 		ScanErrors: []ScanError{
-			{Image: "broken:1", Error: "image scan failed: boom", Containers: []Container{{ID: "c4", Name: "broken"}}},
+			{
+				Image: "broken:1",
+				Error: "image scan failed: boom",
+				Containers: []Container{
+					{ID: "c4", Name: "broken"},
+				},
+			},
 		},
 	}
 
